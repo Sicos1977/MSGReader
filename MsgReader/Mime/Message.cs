@@ -144,11 +144,21 @@ public class Message
     ///     <see langword="false" /> if only headers should be parsed out of the <paramref name="rawMessageContent" /> byte
     ///     array
     /// </param>
-    public Message(Stream rawMessageContent, bool parseBody = true)
+    public Message(Stream rawMessageContent, bool parseBody = true) : this(rawMessageContent, parseBody, true)
+    {
+    }
+
+    /// <summary>
+    ///     Initializes a MIME message with optional certificate verification.
+    /// </summary>
+    /// <param name="rawMessageContent">The stream containing the message</param>
+    /// <param name="parseBody">Whether to parse the message body</param>
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
+    internal Message(Stream rawMessageContent, bool parseBody, bool verifySignature)
     {
         using var recyclableMemoryStream = StreamHelpers.Manager.GetStream("Message.cs");
         rawMessageContent.CopyTo(recyclableMemoryStream);
-        ParseContent(recyclableMemoryStream.ToArray(), parseBody, false, true);
+        ParseContent(recyclableMemoryStream.ToArray(), parseBody, false, true, verifySignature);
     }
 
     /// <summary>
@@ -183,8 +193,13 @@ public class Message
     /// <param name="replaceInlineImageAttachments">Replace Inline attachments into html</param>
     /// <param name="loadAttachments">Charge the whole attachments content</param>
     public Message(byte[] rawMessageContent, bool parseBody, bool replaceInlineImageAttachments, bool loadAttachments)
+        : this(rawMessageContent, parseBody, replaceInlineImageAttachments, loadAttachments, true)
     {
-        ParseContent(rawMessageContent, parseBody, replaceInlineImageAttachments, loadAttachments);
+    }
+
+    private Message(byte[] rawMessageContent, bool parseBody, bool replaceInlineImageAttachments, bool loadAttachments, bool verifySignature)
+    {
+        ParseContent(rawMessageContent, parseBody, replaceInlineImageAttachments, loadAttachments, verifySignature);
     }
     #endregion
 
@@ -204,7 +219,8 @@ public class Message
     /// </param>
     /// <param name="replaceInlineImageAttachments">Replace Inline attachments into html</param>
     /// <param name="loadAttachments">Charge the whole attachments content</param>
-    private void ParseContent(byte[] rawMessageContent, bool parseBody, bool replaceInlineImageAttachments, bool loadAttachments)
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
+    private void ParseContent(byte[] rawMessageContent, bool parseBody, bool replaceInlineImageAttachments, bool loadAttachments, bool verifySignature = true)
     {
         Logger.WriteToLog("Processing raw EML message content");
 
@@ -231,7 +247,7 @@ public class Message
                 foreach (var attachment in attachments)
                     if (attachment.FileName.ToUpperInvariant() == "SMIME.P7S")
                     {
-                        var message = new Message(ProcessSignedContent(attachment.Body), true, false, true);
+                        var message = new Message(ProcessSignedContent(attachment.Body, verifySignature), true, false, true, verifySignature);
                         HtmlBody = findBodyMessagePartWithMediaType.VisitMessage(message, "text/html");
                         TextBody = findBodyMessagePartWithMediaType.VisitMessage(message, "text/plain");
                     }
@@ -357,8 +373,9 @@ public class Message
     ///     Processes the signed content
     /// </summary>
     /// <param name="data"></param>
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
     /// <returns></returns>
-    private byte[] ProcessSignedContent(byte[] data)
+    private byte[] ProcessSignedContent(byte[] data, bool verifySignature)
     {
         Logger.WriteToLog("Processing signed content");
 
@@ -367,12 +384,13 @@ public class Message
 
         try
         {
-            SignatureIsValid = true;
-
-            //signedCms.CheckSignature(signedCms.Certificates, false);
-            foreach (var cert in signedCms.Certificates)
-                if (!cert.Verify())
-                    SignatureIsValid = false;
+            if (verifySignature)
+            {
+                SignatureIsValid = true;
+                foreach (var cert in signedCms.Certificates)
+                    if (!cert.Verify())
+                        SignatureIsValid = false;
+            }
 
             foreach (var cryptographicAttributeObject in signedCms.SignerInfos[0].SignedAttributes)
                 if (cryptographicAttributeObject.Values[0] is Pkcs9SigningTime pkcs9SigningTime)
@@ -387,7 +405,8 @@ public class Message
         }
         catch (CryptographicException)
         {
-            SignatureIsValid = false;
+            if (verifySignature)
+                SignatureIsValid = false;
         }
 
         // Get the decoded attachment

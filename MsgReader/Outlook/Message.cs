@@ -1403,10 +1403,8 @@ public partial class Storage
         }
 
         /// <summary>
-        ///     Returns true when the signature is valid when the <see cref="MessageType" /> is a
-        ///     <see cref="MessageType.EmailEncryptedAndMaybeSigned" />.
-        ///     It will return <c>null</c> when the signature is invalid or the <see cref="Storage.Message" /> has another
-        ///     <see cref="MessageType" />
+        ///     Returns the certificate verification result, or <c>null</c> when verification was skipped or unavailable.
+        ///     This does not indicate that the cryptographic signature was verified.
         /// </summary>
         public bool? SignatureIsValid { get; private set; }
 
@@ -1554,7 +1552,17 @@ public partial class Storage
         /// </summary>
         /// <param name="msgfile">The msg file to load</param>
         /// <param name="fileAccess">FileAcces mode, default is Read</param>
-        public Message(string msgfile, FileAccess fileAccess = FileAccess.Read) : base(msgfile, fileAccess)
+        public Message(string msgfile, FileAccess fileAccess = FileAccess.Read) : this(msgfile, true, fileAccess)
+        {
+        }
+
+        /// <summary>
+        ///     Initializes a message from a file, optionally skipping certificate verification.
+        /// </summary>
+        /// <param name="msgfile">The msg file to load</param>
+        /// <param name="verifySignature">Whether to perform the existing certificate verification</param>
+        /// <param name="fileAccess">FileAccess mode, default is Read</param>
+        public Message(string msgfile, bool verifySignature, FileAccess fileAccess = FileAccess.Read) : base(msgfile, fileAccess, verifySignature)
         {
         }
 
@@ -1565,7 +1573,18 @@ public partial class Storage
         /// <param name="storageStream"> The <see cref="Stream" /> containing an IStorage. </param>
         /// <param name="fileAccess">FileAcces mode, default is Read</param>
         /// <param name="leaveStreamOpen">When set to <c>true</c> then the given <paramref name="storageStream"/> is not closed after use</param>
-        public Message(Stream storageStream, FileAccess fileAccess = FileAccess.Read, bool leaveStreamOpen = false) : base(storageStream, fileAccess, leaveStreamOpen)
+        public Message(Stream storageStream, FileAccess fileAccess = FileAccess.Read, bool leaveStreamOpen = false) : this(storageStream, true, fileAccess, leaveStreamOpen)
+        {
+        }
+
+        /// <summary>
+        ///     Initializes a message from a stream, optionally skipping certificate verification.
+        /// </summary>
+        /// <param name="storageStream">The stream containing an IStorage</param>
+        /// <param name="verifySignature">Whether to perform the existing certificate verification</param>
+        /// <param name="fileAccess">FileAccess mode, default is Read</param>
+        /// <param name="leaveStreamOpen">Whether to leave the stream open after use</param>
+        public Message(Stream storageStream, bool verifySignature, FileAccess fileAccess = FileAccess.Read, bool leaveStreamOpen = false) : base(storageStream, fileAccess, leaveStreamOpen, verifySignature)
         {
         }
 
@@ -1575,7 +1594,8 @@ public partial class Storage
         /// <param name="storage"> The storage to create the <see cref="Storage.Message" /> on. </param>
         /// <param name="renderingPosition"></param>
         /// <param name="storageName">The name of the <see cref="Storage" /> that contains this message</param>
-        internal Message(OpenMcdf.Storage storage, int renderingPosition, string storageName) : base(storage)
+        /// <param name="verifySignature">Whether to perform the existing certificate verification</param>
+        internal Message(OpenMcdf.Storage storage, int renderingPosition, string storageName, bool verifySignature) : base(storage, verifySignature)
         {
             StorageName = storageName;
             _propHeaderSize = MapiTags.PropertiesStreamHeaderTop;
@@ -1757,9 +1777,10 @@ public partial class Storage
 
             try
             {
-                foreach (var cert in signedCms.Certificates)
-                    if (!cert.Verify())
-                        SignatureIsValid = false;
+                if (_verifySignature)
+                    foreach (var cert in signedCms.Certificates)
+                        if (!cert.Verify())
+                            SignatureIsValid = false;
 
                 foreach (var cryptographicAttributeObject in signedCms.SignerInfos[0].SignedAttributes)
                     if (cryptographicAttributeObject.Values[0] is Pkcs9SigningTime pkcs9SigningTime)
@@ -1774,13 +1795,14 @@ public partial class Storage
             }
             catch (CryptographicException)
             {
-                SignatureIsValid = false;
+                if (_verifySignature)
+                    SignatureIsValid = false;
             }
 
             // Get the decoded attachment
             using (var recyclableMemoryStream = StreamHelpers.Manager.GetStream("Message.cs", signedCms.ContentInfo.Content, 0, signedCms.ContentInfo.Content.Length))
             {
-                var eml = Mime.Message.Load(recyclableMemoryStream);
+                var eml = new Mime.Message(recyclableMemoryStream, true, _verifySignature);
                 if (eml.TextBody != null)
                     _bodyText = eml.TextBody.GetBodyAsText();
 
@@ -1826,7 +1848,7 @@ public partial class Storage
             // Get the decoded attachment
             using (var recyclableMemoryStream = StreamHelpers.Manager.GetStream("Message.cs", attachment.Data, 0, attachment.Data.Length))
             {
-                var eml = new Mime.Message(recyclableMemoryStream);
+                var eml = new Mime.Message(recyclableMemoryStream, true, _verifySignature);
 
                 SignatureIsValid = eml.SignatureIsValid;
                 SignedBy = eml.SignedBy;
@@ -1878,7 +1900,7 @@ public partial class Storage
                     _embeddedMessageDepth++;
                     try
                     {
-                        var subMsg = new Message(subStorage, attachment.RenderingPosition, storageName) { _propHeaderSize = MapiTags.PropertiesStreamHeaderEmbedded };
+                        var subMsg = new Message(subStorage, attachment.RenderingPosition, storageName, _verifySignature) { _propHeaderSize = MapiTags.PropertiesStreamHeaderEmbedded };
                         _attachments.Add(subMsg);
                     }
                     finally

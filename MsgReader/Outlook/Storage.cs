@@ -72,6 +72,11 @@ public partial class Storage : IDisposable
     private readonly bool _leaveStreamOpen;
 
     /// <summary>
+    ///     Whether to verify certificates while loading signed messages.
+    /// </summary>
+    private readonly bool _verifySignature;
+
+    /// <summary>
     ///     The root storage associated with this instance
     /// </summary>
     private RootStorage _compoundFile;
@@ -280,11 +285,13 @@ public partial class Storage : IDisposable
     /// </summary>
     /// <param name="storageFilePath"> The file to load. </param>
     /// <param name="fileAccess">FileAccess mode, default is Read</param>
-    private Storage(string storageFilePath, FileAccess fileAccess = FileAccess.Read)
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
+    private Storage(string storageFilePath, FileAccess fileAccess = FileAccess.Read, bool verifySignature = true)
     {
         _streamStatistics = new Dictionary<string, CfbStream>();
         _subStorageStatistics = new Dictionary<string, OpenMcdf.Storage>();
         FileAccess = fileAccess;
+        _verifySignature = verifySignature;
 
         switch(FileAccess)
         {
@@ -309,12 +316,14 @@ public partial class Storage : IDisposable
     /// <param name="storageStream"> The <see cref="Stream" /> containing an IStorage. </param>
     /// <param name="fileAccess">FileAccess mode, default is Read</param>
     /// <param name="leaveStreamOpen">When set to <c>true</c> then the given <paramref name="storageStream"/> is not closed after use</param>
-    private Storage(Stream storageStream, FileAccess fileAccess = FileAccess.Read, bool leaveStreamOpen = false)
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
+    private Storage(Stream storageStream, FileAccess fileAccess = FileAccess.Read, bool leaveStreamOpen = false, bool verifySignature = true)
     {
         _streamStatistics = new Dictionary<string, CfbStream>();
         _subStorageStatistics = new Dictionary<string, OpenMcdf.Storage>();
         FileAccess = fileAccess;
         _leaveStreamOpen = leaveStreamOpen;
+        _verifySignature = verifySignature;
 
         switch(FileAccess)
         {
@@ -337,10 +346,12 @@ public partial class Storage : IDisposable
     ///     Initializes a new instance of the <see cref="Storage" /> class on the specified <see cref="Storage" />.
     /// </summary>
     /// <param name="storage"> The storage to create the <see cref="Storage" /> on. </param>
-    private Storage(OpenMcdf.Storage storage)
+    /// <param name="verifySignature">Whether to verify signing certificates</param>
+    private Storage(OpenMcdf.Storage storage, bool verifySignature = true)
     {
         _subStorageStatistics = new Dictionary<string, OpenMcdf.Storage>();
         _streamStatistics = new Dictionary<string, CfbStream>();
+        _verifySignature = verifySignature;
         // ReSharper disable once VirtualMemberCallInConstructor
         LoadStorage(storage);
     }
