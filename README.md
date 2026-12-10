@@ -37,6 +37,18 @@ using (var msg = new MsgReader.Outlook.Storage.Message("d:\\testfile.msg"))
 }
 ```
 
+For signed MSG files, certificate verification is enabled by default. To skip certificate-chain
+checks when only the content is needed, pass `verifySignature: false` to the file or stream
+constructor:
+
+```c#
+using var msg = new MsgReader.Outlook.Storage.Message(stream, verifySignature: false);
+```
+
+This setting also applies to embedded messages. When verification is skipped, `SignatureIsValid`
+is `null`; signer information is unverified. The existing verification checks certificate chains,
+not the cryptographic validity of the message signature. Do not rely on it to authenticate content.
+
 Detecting charset encoding in MSG files with HTML encapuslated into RTF that use different font set encodings
 ============
 
