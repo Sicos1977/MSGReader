@@ -4,8 +4,8 @@
     <TargetFrameworks>net462;netstandard2.0;netstandard2.1;net8.0;net9.0;net10.0</TargetFrameworks>
     <RootNamespace>MsgReader</RootNamespace>
     <GeneratePackageOnBuild>true</GeneratePackageOnBuild>
-    <Version>6.2.1</Version>
-    <AssemblyVersion>6.2.1.0</AssemblyVersion>
+    <Version>6.2.2</Version>
+    <AssemblyVersion>6.2.2.0</AssemblyVersion>
     <Authors>Kees van Spelde</Authors>
     <Company>Magic-Sessions</Company>
     <Copyright>(c)2013-2026 - Kees van Spelde</Copyright>
@@ -18,15 +18,12 @@
     <PackageTags>Outlook MSG Signed EML Contact Appointment Task</PackageTags>
     <Description>Read Outlook MSG and EML files without using Outlook. The MSGReader supports MSG E-Mail (also signed), Contact, Appointment, Task, Sticky notes and Contact files.
 The EML reader supports MIME 1.0 encoded files.</Description>
-    <PackageReleaseNotes>Version 6.2.1:
-• The assemblies are now strong-name signed.
-• Fixed a cryptographic exception when reading signed messages.
-• RTF decompression failures now throw typed exceptions instead of generic errors.
-• Fixed NullReferenceException when detecting the encoding of RTF with sparse font tables.
+    <PackageReleaseNotes>Version 6.2.2:
+• Added option to skip certificate validation
 • Updated NuGet package dependencies.</PackageReleaseNotes>
     <SignAssembly>True</SignAssembly>
     <AssemblyOriginatorKeyFile>MSGReader.snk</AssemblyOriginatorKeyFile>
-    <FileVersion>6.2.1.0</FileVersion>
+    <FileVersion>6.2.2.0</FileVersion>
     <PackageLicenseExpression>MIT</PackageLicenseExpression>
     <PackageIcon>Outlook-icon.png</PackageIcon>
     <PackageReadmeFile>README.md</PackageReadmeFile>
@@ -46,27 +43,27 @@ The EML reader supports MIME 1.0 encoded files.</Description>
   </PropertyGroup>
 
   <ItemGroup Condition=" '$(TargetFramework)' == 'net462' ">
-    <PackageReference Include="System.Drawing.Common" Version="10.0.14" />
+    <PackageReference Include="System.Drawing.Common" Version="11.0.1" />
     <PackageReference Include="NETStandard.Library" Version="2.0.3" />
     <Reference Include="System" />
     <Reference Include="System.Security" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'netstandard2.0' Or '$(TargetFramework)' == 'netstandard2.1'">
-    <PackageReference Include="Microsoft.Maui.Graphics" Version="10.0.120" />
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.20" />
   </ItemGroup>
 
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
-    <PackageReference Include="Microsoft.Maui.Graphics" Version="10.0.120" />
-    <PackageReference Include="System.Formats.Asn1" Version="10.0.14" />
+    <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.20" />
+    <PackageReference Include="System.Formats.Asn1" Version="11.0.1" />
   </ItemGroup>
 
         <ItemGroup Condition="'$(TargetFramework)' == 'net9.0' Or '$(TargetFramework)' == 'net10.0'">
-                <PackageReference Include="Microsoft.Maui.Graphics" Version="10.0.120" />
+                <PackageReference Include="Microsoft.Maui.Graphics" Version="11.0.20" />
         </ItemGroup>
 
         <ItemGroup Condition="'$(TargetFramework)' == 'net462' or '$(TargetFramework)' == 'netstandard2.0' or '$(TargetFramework)' == 'netstandard2.1'">
-                <PackageReference Include="System.Text.Json" Version="10.0.14" />
+                <PackageReference Include="System.Text.Json" Version="11.0.1" />
         </ItemGroup>
 
         <ItemGroup>
@@ -74,7 +71,7 @@ The EML reader supports MIME 1.0 encoded files.</Description>
                 <PackageReference Include="OpenMcdf" Version="3.4.0" />
                 <PackageReference Include="RtfPipe" Version="2.0.7677.4303" />
                 <PackageReference Include="UTF.Unknown" Version="2.8.0" />
-                <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.14" />
+                <PackageReference Include="System.Security.Cryptography.Pkcs" Version="11.0.1" />
   </ItemGroup>
 
   <ItemGroup>
