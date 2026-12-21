@@ -50,6 +50,34 @@ namespace MsgReaderTests
         }
 
         [TestMethod]
+        [DataRow("a=b", "a=b")]
+        [DataRow("1 + 1 = 2", "1 + 1 = 2")]
+        [DataRow("Order [ID=AQIDBA==] shipped", "Order [ID=AQIDBA==] shipped")]
+        [DataRow("=3D", "=3D")]
+        [DataRow("=?utf-8?Q?Hello_World?= x=1", "Hello World x=1")]
+        [DataRow("x=1 =?utf-8?Q?Hello_World?=", "x=1 Hello World")]
+        [DataRow("=?utf-8?Q?a=3Db?=", "a=b")]
+        public void Unencoded_Equals_Sign_Is_Preserved(string input, string expected)
+        {
+            Assert.AreEqual(expected, EncodedWord.Decode(input));
+        }
+
+        [TestMethod]
+        public void Subject_With_Equals_Sign()
+        {
+            const string eml = "From: sender@example.com\r\n" +
+                               "To: recipient@example.com\r\n" +
+                               "Subject: Order [ID=AQIDBA==] =?utf-8?Q?shipped?= x=1\r\n" +
+                               "MIME-Version: 1.0\r\n" +
+                               "Content-Type: text/plain; charset=us-ascii\r\n" +
+                               "\r\n" +
+                               "Body\r\n";
+
+            var msg = MsgReader.Mime.Message.Load(new MemoryStream(Encoding.ASCII.GetBytes(eml)));
+            Assert.AreEqual("Order [ID=AQIDBA==] shipped x=1", msg.Headers.Subject);
+        }
+
+        [TestMethod]
         public void Multiline_Subject_With_Leading_Space()
         {
             using Stream fileStream = File.OpenRead(Path.Combine("SampleFiles", "EmailWithMultilineSubject.eml"));
