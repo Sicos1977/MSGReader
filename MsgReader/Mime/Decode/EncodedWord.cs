@@ -85,7 +85,8 @@ internal static class EncodedWord
         // var decodedWords = encodedWords;
         var decodedWords = string.Empty;
 
-        var matches = Regex.Matches(encodedWords, $"({encodedWordRegex})|(?<Unencoded>[^=]+)")
+        // A "=" that does not start an encoded-word is ordinary text (e.g. "a=b") and must be kept
+        var matches = Regex.Matches(encodedWords, $"({encodedWordRegex})|(?<Unencoded>[^=]+|=)")
             .Cast<Match>()
             .Where(static m => m.Success)
             .Select(
