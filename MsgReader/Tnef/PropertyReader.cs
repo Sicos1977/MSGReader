@@ -285,6 +285,14 @@ internal class PropertyReader
     #region ReadBytes
     private byte[] ReadBytes(int count)
     {
+        // Defence in depth: a property binary length is read as a separate 32-bit field, so
+        // never pre-allocate more than the enclosing attribute can possibly hold (the attribute
+        // length itself is capped in TnefReader.ReadAttribute). Prevents an oversized allocation
+        // from an over-declared property length.
+        if (count < 0 || count > _reader.AttributeRawValueLength)
+            throw new MsgReader.Exceptions.MRTnefException(ComplianceStatus.InvalidAttributeValue,
+                "TNEF property length exceeds the attribute length.");
+
         var bytes = new byte[count];
         var offset = 0;
         int read;
