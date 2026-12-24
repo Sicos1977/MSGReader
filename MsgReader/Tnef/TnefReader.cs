@@ -53,6 +53,14 @@ internal class TnefReader : IDisposable
     private const int ReadAheadSize = 128;
     private const int BlockSize = 4096;
     private const int PadSize = 0;
+
+    /// <summary>
+    ///     The maximum length (in bytes) accepted for a single TNEF attribute raw value.
+    ///     Mirrors the MAPI storage limit (Outlook.Storage MaxStreamBytes, 256 MiB) so a
+    ///     crafted winmail.dat cannot declare a huge length and force an oversized
+    ///     up-front allocation (denial of service).
+    /// </summary>
+    private const int MaxAttributeRawValueLength = 256 * 1024 * 1024;
     #endregion
 
     #region Fields
@@ -723,7 +731,7 @@ internal class TnefReader : IDisposable
 
         CheckAttributeTag();
 
-        if (AttributeRawValueLength < 0)
+        if (AttributeRawValueLength < 0 || AttributeRawValueLength > MaxAttributeRawValueLength)
         {
             SetComplianceError(ComplianceStatus.InvalidAttributeLength);
             return false;
