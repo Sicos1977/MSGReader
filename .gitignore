@@ -156,3 +156,7 @@ $RECYCLE.BIN/
 .DS_Store
 packages/
 .vs/
+
+# DocFX generated files
+Docs/api/
+Docs/_site/

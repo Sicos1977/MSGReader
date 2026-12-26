@@ -1,0 +1,4 @@
+- name: MSGReader
+  href: index.md
+- name: API reference
+  href: api/

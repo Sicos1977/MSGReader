@@ -2389,6 +2389,14 @@
                 array
             </param>
         </member>
+        <member name="M:MsgReader.Mime.Message.#ctor(System.IO.Stream,System.Boolean,System.Boolean)">
+            <summary>
+                Initializes a MIME message with optional certificate verification.
+            </summary>
+            <param name="rawMessageContent">The stream containing the message</param>
+            <param name="parseBody">Whether to parse the message body</param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
+        </member>
         <member name="M:MsgReader.Mime.Message.#ctor(System.Byte[],System.Boolean)">
             <summary>
                 Constructs a message from a byte array.<br />
@@ -2419,7 +2427,7 @@
             <param name="replaceInlineImageAttachments">Replace Inline attachments into html</param>
             <param name="loadAttachments">Charge the whole attachments content</param>
         </member>
-        <member name="M:MsgReader.Mime.Message.ParseContent(System.Byte[],System.Boolean,System.Boolean,System.Boolean)">
+        <member name="M:MsgReader.Mime.Message.ParseContent(System.Byte[],System.Boolean,System.Boolean,System.Boolean,System.Boolean)">
             <summary>
                 Constructs a message from a byte array.<br />
                 <br />
@@ -2434,12 +2442,14 @@
             </param>
             <param name="replaceInlineImageAttachments">Replace Inline attachments into html</param>
             <param name="loadAttachments">Charge the whole attachments content</param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
         </member>
-        <member name="M:MsgReader.Mime.Message.ProcessSignedContent(System.Byte[])">
+        <member name="M:MsgReader.Mime.Message.ProcessSignedContent(System.Byte[],System.Boolean)">
             <summary>
                 Processes the signed content
             </summary>
             <param name="data"></param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
             <returns></returns>
         </member>
         <member name="M:MsgReader.Mime.Message.GetEmailAddresses(System.Collections.Generic.IEnumerable{MsgReader.Mime.Header.RfcMailAddress},System.Boolean,System.Boolean)">
@@ -4280,10 +4290,8 @@
         </member>
         <member name="P:MsgReader.Outlook.Storage.Message.SignatureIsValid">
             <summary>
-                Returns true when the signature is valid when the <see cref="T:MsgReader.Outlook.MessageType" /> is a
-                <see cref="F:MsgReader.Outlook.MessageType.EmailEncryptedAndMaybeSigned" />.
-                It will return <c>null</c> when the signature is invalid or the <see cref="T:MsgReader.Outlook.Storage.Message" /> has another
-                <see cref="T:MsgReader.Outlook.MessageType" />
+                Returns the certificate verification result, or <c>null</c> when verification was skipped or unavailable.
+                This does not indicate that the cryptographic signature was verified.
             </summary>
         </member>
         <member name="P:MsgReader.Outlook.Storage.Message.IsEncrypted">
@@ -4368,6 +4376,14 @@
             <param name="msgfile">The msg file to load</param>
             <param name="fileAccess">FileAcces mode, default is Read</param>
         </member>
+        <member name="M:MsgReader.Outlook.Storage.Message.#ctor(System.String,System.Boolean,System.IO.FileAccess)">
+            <summary>
+                Initializes a message from a file, optionally skipping certificate verification.
+            </summary>
+            <param name="msgfile">The msg file to load</param>
+            <param name="verifySignature">Whether to perform the existing certificate verification</param>
+            <param name="fileAccess">FileAccess mode, default is Read</param>
+        </member>
         <member name="M:MsgReader.Outlook.Storage.Message.#ctor(System.IO.Stream,System.IO.FileAccess,System.Boolean)">
             <summary>
                 Initializes a new instance of the <see cref="T:MsgReader.Outlook.Storage.Message" /> class from a <see cref="T:System.IO.Stream" /> containing an
@@ -4377,13 +4393,23 @@
             <param name="fileAccess">FileAcces mode, default is Read</param>
             <param name="leaveStreamOpen">When set to <c>true</c> then the given <paramref name="storageStream"/> is not closed after use</param>
         </member>
-        <member name="M:MsgReader.Outlook.Storage.Message.#ctor(OpenMcdf.Storage,System.Int32,System.String)">
+        <member name="M:MsgReader.Outlook.Storage.Message.#ctor(System.IO.Stream,System.Boolean,System.IO.FileAccess,System.Boolean)">
+            <summary>
+                Initializes a message from a stream, optionally skipping certificate verification.
+            </summary>
+            <param name="storageStream">The stream containing an IStorage</param>
+            <param name="verifySignature">Whether to perform the existing certificate verification</param>
+            <param name="fileAccess">FileAccess mode, default is Read</param>
+            <param name="leaveStreamOpen">Whether to leave the stream open after use</param>
+        </member>
+        <member name="M:MsgReader.Outlook.Storage.Message.#ctor(OpenMcdf.Storage,System.Int32,System.String,System.Boolean)">
             <summary>
                 Initializes a new instance of the <see cref="T:MsgReader.Outlook.Storage.Message" /> class on the specified <see cref="T:MsgReader.Outlook.Storage" />.
             </summary>
             <param name="storage"> The storage to create the <see cref="T:MsgReader.Outlook.Storage.Message" /> on. </param>
             <param name="renderingPosition"></param>
             <param name="storageName">The name of the <see cref="T:MsgReader.Outlook.Storage" /> that contains this message</param>
+            <param name="verifySignature">Whether to perform the existing certificate verification</param>
         </member>
         <member name="M:MsgReader.Outlook.Storage.Message.GetHeaders">
             <summary>
@@ -4690,6 +4716,11 @@
                 When set to <c>true</c> then the given <see cref="T:System.IO.Stream" /> is not closed after use
             </summary>
         </member>
+        <member name="F:MsgReader.Outlook.Storage._verifySignature">
+            <summary>
+                Whether to verify certificates while loading signed messages.
+            </summary>
+        </member>
         <member name="F:MsgReader.Outlook.Storage._compoundFile">
             <summary>
                 The root storage associated with this instance
@@ -4778,26 +4809,29 @@
             <param name="tag">The MAPI property tag.</param>
             <returns>The integer value of the MAPI property, or null if invalid.</returns>
         </member>
-        <member name="M:MsgReader.Outlook.Storage.#ctor(System.String,System.IO.FileAccess)">
+        <member name="M:MsgReader.Outlook.Storage.#ctor(System.String,System.IO.FileAccess,System.Boolean)">
             <summary>
                 Initializes a new instance of the <see cref="T:MsgReader.Outlook.Storage" /> class from a file.
             </summary>
             <param name="storageFilePath"> The file to load. </param>
             <param name="fileAccess">FileAccess mode, default is Read</param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
         </member>
-        <member name="M:MsgReader.Outlook.Storage.#ctor(System.IO.Stream,System.IO.FileAccess,System.Boolean)">
+        <member name="M:MsgReader.Outlook.Storage.#ctor(System.IO.Stream,System.IO.FileAccess,System.Boolean,System.Boolean)">
             <summary>
                 Initializes a new instance of the <see cref="T:MsgReader.Outlook.Storage" /> class from a <see cref="T:System.IO.Stream" /> containing an IStorage.
             </summary>
             <param name="storageStream"> The <see cref="T:System.IO.Stream" /> containing an IStorage. </param>
             <param name="fileAccess">FileAccess mode, default is Read</param>
             <param name="leaveStreamOpen">When set to <c>true</c> then the given <paramref name="storageStream"/> is not closed after use</param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
         </member>
-        <member name="M:MsgReader.Outlook.Storage.#ctor(OpenMcdf.Storage)">
+        <member name="M:MsgReader.Outlook.Storage.#ctor(OpenMcdf.Storage,System.Boolean)">
             <summary>
                 Initializes a new instance of the <see cref="T:MsgReader.Outlook.Storage" /> class on the specified <see cref="T:MsgReader.Outlook.Storage" />.
             </summary>
             <param name="storage"> The storage to create the <see cref="T:MsgReader.Outlook.Storage" /> on. </param>
+            <param name="verifySignature">Whether to verify signing certificates</param>
         </member>
         <member name="M:MsgReader.Outlook.Storage.Finalize">
             <summary>
@@ -17469,6 +17503,14 @@
             <remarks>
                 A TNEF reader.
             </remarks>
+        </member>
+        <member name="F:MsgReader.Tnef.TnefReader.MaxAttributeRawValueLength">
+            <summary>
+                The maximum length (in bytes) accepted for a single TNEF attribute raw value.
+                Mirrors the MAPI storage limit (Outlook.Storage MaxStreamBytes, 256 MiB) so a
+                crafted winmail.dat cannot declare a huge length and force an oversized
+                up-front allocation (denial of service).
+            </summary>
         </member>
         <member name="P:MsgReader.Tnef.TnefReader.AttachmentKey">
             <summary>

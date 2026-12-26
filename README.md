@@ -1,208 +1,162 @@
-What is MSGReader
-=========
+# MSGReader
 
-MSGReader is a C# .NET 4.6.2, .NET Standard 2.0 and .NET Standard 2.1 assembly to read Outlook MSG and EML (Mime 1.0) files. Almost all common object in Outlook are supported:
+**Read Outlook MSG and MIME EML files in .NET, without installing Outlook.**
 
-- E-mail
-- Appointment
-- Task
-- Contact card
-- Sticky note
+[![NuGet version](https://img.shields.io/nuget/v/MsgReader?logo=nuget&label=NuGet)](https://www.nuget.org/packages/MsgReader)
+[![NuGet downloads](https://img.shields.io/nuget/dt/MsgReader?label=downloads)](https://www.nuget.org/packages/MsgReader)
+[![Build](https://github.com/Sicos1977/MSGReader/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/Sicos1977/MSGReader/actions/workflows/test.yml)
+[![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Sicos1977/MSGReader/blob/master/license.txt)
 
-It supports all body types there are in MSG files, this includes:
+[Installation](#installation) | [Quick start](#quick-start) | [Configuration](#configuration) | [Documentation](#documentation) | [Support](#support)
 
-- Text
-- HTML
-- HTML embedded into RTF
-- RTF
+---
 
-MSGReader has only a few options to manipulate an MSG file. The only option you have is that you can remove attachments and then save the file to a new one.
+MSGReader is a C# library for applications that need to inspect messages and Outlook items. Read message properties, bodies and attachments from MSG and EML files, or remove an attachment from an MSG file and save the result.
 
-MSGReader assemblies are strong-name signed with public key token `3ba01cf3434959fa`. The signed assembly has a different identity from earlier unsigned versions, so applications upgrading may need to rebuild their references.
+## Features
 
-If you realy want to write MSG files then see my MsgKit project on GitHub (https://github.com/Sicos1977/MsgKit)
+- **Outlook items:** Read MSG emails, appointments, tasks, contacts and sticky notes.
+- **Email content:** Access headers, recipients, text and HTML bodies, and attachments from MSG and MIME 1.0 EML files.
+- **Rich content:** Read MSG bodies stored as plain text, HTML, RTF or HTML embedded in RTF.
+- **Attachment removal:** Remove an attachment from an MSG file and save the modified message.
+- **COM integration:** Use the COM-visible reader from clients such as VBScript and VB6.
 
-Read properties from an Outlook (msg) message
-============
-```c#
-using (var msg = new MsgReader.Outlook.Storage.Message("d:\\testfile.msg"))
+MSGReader is primarily a reader. To create or write MSG files, see [MsgKit](https://github.com/Sicos1977/MsgKit).
+
+## Installation
+
+Add the [MsgReader NuGet package](https://www.nuget.org/packages/MsgReader) to your project:
+
+```sh
+dotnet add package MsgReader
+```
+
+Or use the Visual Studio Package Manager Console:
+
+```powershell
+Install-Package MsgReader
+```
+
+### Supported frameworks
+
+| Target | Versions |
+| --- | --- |
+| .NET Framework | 4.6.2 |
+| .NET Standard | 2.0, 2.1 |
+| .NET | 8, 9, 10 |
+
+MSGReader assemblies are strong-name signed with public key token `3ba01cf3434959fa`. Their identity differs from earlier unsigned versions, so applications upgrading may need to rebuild their references.
+
+## Quick start
+
+### Read an MSG file
+
+```csharp
+using MsgReader.Outlook;
+
+using var message = new Storage.Message("message.msg");
+
+var sender = message.Sender;
+var sentOn = message.SentOn;
+var recipients = message.GetEmailRecipients(RecipientType.To, false, false);
+var subject = message.Subject;
+var htmlBody = message.BodyHtml;
+```
+
+### Read an EML file
+
+```csharp
+using System.IO;
+using MsgReader.Mime;
+
+var message = Message.Load(new FileInfo("message.eml"));
+
+var subject = message.Headers?.Subject;
+var recipients = message.Headers?.To;
+var textBody = message.TextBody?.GetBodyAsText();
+var htmlBody = message.HtmlBody?.GetBodyAsText();
+```
+
+`GetBodyAsText()` uses the body part's character encoding rather than assuming UTF-8.
+
+### Remove an attachment from an MSG file
+
+```csharp
+using System.IO;
+using MsgReader.Outlook;
+
+using var message = new Storage.Message("message.msg", FileAccess.ReadWrite);
+
+if (message.Attachments.Count > 0)
 {
-        var from = msg.Sender;
-        var sentOn = msg.SentOn;
-        var recipientsTo = msg.GetEmailRecipients(MsgReader.Outlook.RecipientType.To, false, false);
-        var recipientsCc = msg.GetEmailRecipients(MsgReader.Outlook.RecipientType.Cc, false, false);
-        var subject = msg.Subject;
-        var htmlBody = msg.BodyHtml;
-        // etc...
+    message.DeleteAttachment(message.Attachments[0]);
+    message.Save("message-without-attachment.msg");
 }
 ```
 
-For signed MSG files, certificate verification is enabled by default. To skip certificate-chain
-checks when only the content is needed, pass `verifySignature: false` to the file or stream
-constructor:
+## Configuration
 
-```c#
-using var msg = new MsgReader.Outlook.Storage.Message(stream, verifySignature: false);
+### Signed MSG files
+
+Certificate-chain verification is enabled by default. To skip it when reading content from a file or stream:
+
+```csharp
+using var message = new MsgReader.Outlook.Storage.Message("message.msg", verifySignature: false);
 ```
 
-This setting also applies to embedded messages. When verification is skipped, `SignatureIsValid`
-is `null`; signer information is unverified. The existing verification checks certificate chains,
-not the cryptographic validity of the message signature. Do not rely on it to authenticate content.
+This setting also applies to embedded messages. When verification is skipped, `SignatureIsValid` is `null` and signer information is unverified.
 
-Detecting charset encoding in MSG files with HTML encapuslated into RTF that use different font set encodings
-============
+> **Important:** The existing verification checks certificate chains, not the cryptographic validity of the message signature. Do not rely on it to authenticate message content.
 
-Most of the times when an HTML body is used in an MSG file this HTML body is encapsulated into RTF.
-See this link for more info --> https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxrtfex/4f09a809-9910-43f3-a67c-3506b09ca5ac
+### Character detection in HTML embedded in RTF
 
-When an HTML body contains chars that are not in the default extended ASCII range then these chars are encoded. This is normally not a problem when just one language is used.
-When multiple languages are used then it is quite often that the RTF is not build correctly in a way so that MSGReader can figure out what kind of encoding needs to be used to decode the chars. Because of this MSGReader uses the nuget package UTF.Unknown (https://www.nuget.org/packages/UTF.Unknown/) to try to figure out in what kind of encoding a char is stored. Most of the times this works correctly and because of that a threshold is set to a value of 0.90 so that when the detection level passes this value it will be seen as a valid char.
+When MSG content contains [HTML embedded in RTF](https://learn.microsoft.com/en-us/openspecs/exchange_server_protocols/ms-oxrtfex/4f09a809-9910-43f3-a67c-3506b09ca5ac), fonts can use different encodings. MSGReader uses [UTF.Unknown](https://www.nuget.org/packages/UTF.Unknown/) to help detect the encoding of characters.
 
-If you still have bad results you can control this confidence level yourself by using the property `CharsetDetectionEncodingConfidenceLevel` in the `Reader` or `Message` class
+Use `CharsetDetectionEncodingConfidenceLevel` on `Reader` or `Storage.Message` to adjust the detection threshold. The defaults are `0.90` for `Reader` and `0.80` for `Storage.Message`. Lower thresholds may increase false detections; values below `0.70` are generally not recommended.
 
+### COM integration
 
-```c#
-/// <summary>
-///     When an MSG file contains an RTF file with encapsulated HTML and the RTF
-///     uses fonts with different encodings then this levels set the threshold that
-///     an encoded string detection levels needs to be before recognizing it as a valid
-///     string. When the detection level is lower than this setting then the default RTF
-///     encoding is used to decode the encoded char 
-/// </summary>
-/// <remarks>
-///     Default this value is set to 0.90, any values lower then 0.70 probably give bad
-///     results
-/// </remarks>
-public float CharsetDetectionEncodingConfidenceLevel { get; set; } = 0.90f;
-```
+To call the library from VBScript or VB6, build the COM-visible assembly and register it with `Regasm.exe`:
 
-
-
-Read properties from an Outlook (eml) message
-============
-```c#
-var fileInfo = new FileInfo("d:\\testfile.eml");
-var eml = MsgReader.Mime.Message.Load(fileInfo);
-
-if (eml.Headers != null)
-{
-        if (eml.Headers.To != null)
-        {
-            foreach (var recipient in eml.Headers.To)
-            {
-                var to = recipient.Address;            
-            }
-        }
-}
-
-var subject = eml.Headers.Subject;
-
-if (eml.TextBody != null)
-{
-        var textBody = System.Text.Encoding.UTF8.GetString(eml.TextBody.Body);
-}
-
-if (eml.HtmlBody != null)
-{
-        var htmlBody = System.Text.Encoding.UTF8.GetString(eml.HtmlBody.Body);
-}
-
-// etc...
-```
-
-Delete attachment from an Outlook message
-============
-
-This example deletes the first attachment
-
-```c#
-var outlook = new Storage.Message(fileName, FileAccess.ReadWrite);
-outlook.DeleteAttachment(outlook.Attachments[0]);
-outlook.Save("d:\\deleted.msg");
-```
-
-Translations
-============
-
-- Kees van Spelde
-    - English (US)
-    - Dutch
-
-- Ronald Kohl
-    - German
-
-- Yan Grenier (@ygrenier on GitHub)
-    - French
-
-- xupefei
-    - Simpl Chinese
-
-Installing via NuGet
-====================
-
-[![NuGet](https://img.shields.io/nuget/v/MSGReader.svg?style=flat-square)](https://www.nuget.org/packages/MSGReader)
-
-The easiest way to install MSGReader is via NuGet.
-
-In Visual Studio's Package Manager Console, simply enter the following command:
-
-    Install-Package MSGReader
-
-
-Side note
-=========
-
-This project can also be used from a COM based language like VB script or VB6.
-To use it first compile the code and register the com visible assembly with the command:
-
+```text
 Regasm.exe /codebase MsgReader.dll
-
-After that you can call it like this:
+```
 
 ```vb
-dim msgreader
-
-set msgreader = createobject("MsgReader.Reader")
-msgreader.ExtractToFolderFromCom "the msg file to read", "the folder where to place the extracted files"
+Dim msgReader
+Set msgReader = CreateObject("MsgReader.Reader")
+msgReader.ExtractToFolderFromCom "message.msg", "output-folder"
 ```
 
-MSG Viewer
-==========
+## Documentation
 
-A very basic Outlook MSG file viewer can be downloaded from here
+The repository includes a DocFX configuration for generating API documentation. With DocFX and the .NET 10 SDK installed, run the following from the repository root on Windows:
 
-https://github.com/Sicos1977/MSGReader/releases/download/6.1.3/MSGViewer.zip
+```powershell
+.\Docs\metadata.bat
+.\Docs\build.bat
+.\Docs\serve.bat
+```
 
-You need .NET Desktop Runtime for this that you can download from here
+Generate metadata before building the site. `serve.bat` serves the generated site from `Docs\_site`.
 
-https://dotnet.microsoft.com/en-us/download/dotnet/10.0
+## MSG Viewer
 
-## License Information
+A basic Outlook MSG viewer is available from the [GitHub Releases](https://github.com/Sicos1977/MSGReader/releases) page. It requires the [.NET 10 Desktop Runtime](https://dotnet.microsoft.com/en-us/download/dotnet/10.0).
 
-MsgReader is Copyright (C) 2013-2025 Magic-Sessions and is licensed under the MIT license:
+## Translations
 
-    Permission is hereby granted, free of charge, to any person obtaining a copy
-    of this software and associated documentation files (the "Software"), to deal
-    in the Software without restriction, including without limitation the rights
-    to use, copy, modify, merge, publish, distribute, sublicense, and/or sell
-    copies of the Software, and to permit persons to whom the Software is
-    furnished to do so, subject to the following conditions:
+| Language | Contributor |
+| --- | --- |
+| English (US), Dutch | Kees van Spelde |
+| German | Ronald Kohl |
+| French | [Yan Grenier](https://github.com/ygrenier) |
+| Simplified Chinese | xupefei |
 
-    The above copyright notice and this permission notice shall be included in
-    all copies or substantial portions of the Software.
+## Support
 
-    THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND, EXPRESS OR
-    IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF MERCHANTABILITY,
-    FITNESS FOR A PARTICULAR PURPOSE AND NON INFRINGEMENT. IN NO EVENT SHALL THE
-    AUTHORS OR COPYRIGHT HOLDERS BE LIABLE FOR ANY CLAIM, DAMAGES OR OTHER
-    LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
-    OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN
-    THE SOFTWARE.
+For questions, bug reports and feature requests, [open an issue](https://github.com/Sicos1977/MSGReader/issues). You can also [support the project](https://github.com/sponsors/Sicos1977).
 
-Core Team
-=========
-    Sicos1977 (Kees van Spelde)
+## License
 
-Support
-=======
-If you like my work then please consider a donation as a thank you by using the donate button at the top
+MSGReader is licensed under the [MIT License](https://github.com/Sicos1977/MSGReader/blob/master/license.txt). Copyright (c) 2013-2026 Kees van Spelde / Magic-Sessions.

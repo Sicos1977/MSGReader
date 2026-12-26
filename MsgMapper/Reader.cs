@@ -171,7 +171,7 @@ namespace MsgMapper
 
                     // Task completed date
                     if (message.Task.CompleteTime != null)
-                        propertyWriter.WriteProperty(SystemProperties.System.DateCompleted, (DateTime)message.Task.CompleteTime);
+                        propertyWriter.WriteProperty(SystemProperties.System.DateCompleted, message.Task.CompleteTime.Value.DateTime);
                 }
                 else
                 {
@@ -182,11 +182,11 @@ namespace MsgMapper
 
                     // Task startdate
                     if (message.Task.StartDate != null)
-                        propertyWriter.WriteProperty(SystemProperties.System.StartDate, (DateTime)message.Task.StartDate);
+                        propertyWriter.WriteProperty(SystemProperties.System.StartDate, message.Task.StartDate.Value.DateTime);
 
                     // Task duedate
                     if (message.Task.DueDate != null)
-                        propertyWriter.WriteProperty(SystemProperties.System.DueDate, (DateTime)message.Task.DueDate);
+                        propertyWriter.WriteProperty(SystemProperties.System.DueDate, message.Task.DueDate.Value.DateTime);
                 }
             }
 

@@ -13,14 +13,23 @@
     <Platform Name="x64" />
     <Platform Name="x86" />
   </Configurations>
-  <Folder Name="/.nuget/">
-    <File Path=".nuget/NuGet.Config" />
-    <File Path=".nuget/NuGet.exe" />
-    <File Path=".nuget/NuGet.targets" />
-  </Folder>
   <Folder Name="/_documentation/">
     <File Path="_documentation_/Word2007RTFSpec9.docx" />
     <File Path="_documentation_/[MS-OXRTFEX].pdf" />
+  </Folder>
+  <Folder Name="/Docs/">
+    <File Path="Docs/build.bat" />
+    <File Path="Docs/docfx.json" />
+    <File Path="Docs/index.md" />
+    <File Path="Docs/metadata.bat" />
+    <File Path="Docs/serve.bat" />
+    <File Path="Docs/toc.yml" />
+  </Folder>
+  <Folder Name="/.github/">
+    <File Path=".github/copilot-instructions.md" />
+    <File Path=".github/FUNDING.yml" />
+    <File Path=".github/ISSUE_TEMPLATE/bug_report.md" />
+    <File Path=".github/workflows/test.yml" />
   </Folder>
   <Folder Name="/_license_/">
     <File Path="license.txt" />
