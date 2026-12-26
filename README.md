@@ -7,7 +7,7 @@
 [![Build](https://github.com/Sicos1977/MSGReader/actions/workflows/test.yml/badge.svg?branch=master)](https://github.com/Sicos1977/MSGReader/actions/workflows/test.yml)
 [![License: MIT](https://img.shields.io/badge/license-MIT-blue.svg)](https://github.com/Sicos1977/MSGReader/blob/master/license.txt)
 
-[Installation](#installation) | [Quick start](#quick-start) | [Configuration](#configuration) | [Documentation](#documentation) | [Support](#support)
+[Installation](#installation) | [Quick start](#quick-start) | [Configuration](#configuration) | [Documentation](#documentation) | [API documentation](https://sicos1977.github.io/MSGReader/) | [Support](#support)
 
 ---
 
