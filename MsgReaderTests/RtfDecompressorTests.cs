@@ -129,7 +129,10 @@ namespace MsgReaderTests
                         root.Delete(entry.Name);
 
                 using (var rtf = root.CreateStream("__substg1.0_10090102"))
-                    rtf.Write(CreateBlob(0x69736e61, 0));
+                {
+                    var blob = CreateBlob(0x69736e61, 0);
+                    rtf.Write(blob, 0, blob.Length);
+                }
                 root.Flush();
             }
 
