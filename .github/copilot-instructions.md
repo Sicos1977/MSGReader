@@ -2,7 +2,7 @@
 
 ## Project Guidelines
 even if the user communicates in Dutch.
-- Release process: bump `Version`, `AssemblyVersion` (x.y.z.0) and `FileVersion` (x.y.z.0) in `MsgReader\MsgReader.csproj` and replace `PackageReleaseNotes` in the same file. The NuGet notes are a short bullet list using `•` characters, starting with a "Version x.y.z:" line (or a headline for security releases), and prefixed with `⚠ Breaking:` for breaking changes. GitHub release notes use Markdown with Changes, Installation (`dotnet add package MsgReader --version x.y.z`) and a Full changelog compare link.
+- Release process: bump `Version` in `MsgReader\MsgReader.csproj` and replace `PackageReleaseNotes` in the same file. The .NET SDK derives the assembly and file versions from `Version`. The NuGet notes are a short bullet list using `•` characters, starting with a "Version x.y.z:" line (or a headline for security releases), and prefixed with `⚠ Breaking:` for breaking changes. GitHub release notes use Markdown with Changes, Installation (`dotnet add package MsgReader --version x.y.z`) and a Full changelog compare link.
 
 ## Coding Style
 - Targets: net462, netstandard2.0, netstandard2.1, net8.0, net9.0, net10.0 with `LangVersion` latest. Use `#if` / `NETSTANDARD2_0_OR_GREATER` for framework-specific code and keep code compatible with the oldest target.
