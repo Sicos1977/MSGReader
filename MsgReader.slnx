@@ -29,6 +29,7 @@
     <File Path=".github/copilot-instructions.md" />
     <File Path=".github/FUNDING.yml" />
     <File Path=".github/ISSUE_TEMPLATE/bug_report.md" />
+    <File Path=".github/workflows/generate_documentation.yml" />
     <File Path=".github/workflows/test.yml" />
   </Folder>
   <Folder Name="/_license_/">

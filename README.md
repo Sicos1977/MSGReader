@@ -130,7 +130,9 @@ msgReader.ExtractToFolderFromCom "message.msg", "output-folder"
 
 ## Documentation
 
-The repository includes a DocFX configuration for generating API documentation. With DocFX and the .NET 10 SDK installed, run the following from the repository root on Windows:
+The API documentation is automatically built and published to [GitHub Pages](https://sicos1977.github.io/MSGReader/) on pushes to `master`. The workflow can also be started manually from the Actions tab.
+
+To build the documentation locally, install DocFX and the .NET 10 SDK, then run the following from the repository root on Windows:
 
 ```powershell
 .\Docs\metadata.bat
