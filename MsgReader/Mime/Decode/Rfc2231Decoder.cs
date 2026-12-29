@@ -170,20 +170,19 @@ internal static class Rfc2231Decoder
             if (key.EndsWith("*0", StringComparison.OrdinalIgnoreCase) ||
                 key.EndsWith("*0*", StringComparison.OrdinalIgnoreCase))
             {
-                // This encoding will not be used if we get into the if which tells us
-                // that the whole continuation is not encoded
-
-                var encoding = "notEncoded - Value here is never used";
+                // The encoding is given by the first part. When that part is not encoded
+                // there is none, and UTF-8 is used for the encoded parts that follow, if any
+                var encoding = "utf-8";
 
                 // Now lets find out if it is encoded too.
                 if (key.EndsWith("*0*", StringComparison.OrdinalIgnoreCase))
                 {
                     // It is encoded.
 
-                    // Fetch out the encoding for later use and decode the value
+                    // Fetch out the encoding for later use
                     // If the value was not encoded as the email specified
                     // encoding will be set to null. This will be used later.
-                    value = DecodeSingleValue(value, out encoding);
+                    value = SplitEncoding(value, out encoding);
 
                     // Find the right key to use to store the full value
                     // Remove the start *0 which tells is it is a continuation, and the first one
@@ -192,17 +191,17 @@ internal static class Rfc2231Decoder
                 }
                 else
                 {
-                    // It is not encoded, and no parts of the continuation is encoded either
+                    // It is not encoded
+                    value = EscapePercentSigns(value);
 
                     // Find the right key to use to store the full value
                     // Remove the start *0 which tells is it is a continuation, and the first one
                     key = key.Replace("*0", "");
                 }
 
-                // The StringBuilder will hold the full decoded value from all continuation parts
+                // The StringBuilder will hold the full value from all continuation parts. It is decoded
+                // when it is complete, because a multibyte character can be split over two parts
                 var builder = new StringBuilder();
-
-                // Append the decoded value
                 builder.Append(value);
 
                 // Now go trough the next keys to see if they are part of the continuation
@@ -215,24 +214,14 @@ internal static class Rfc2231Decoder
                     {
                         // This value part of the continuation is not encoded
                         // Therefore remove quotes if any and add to our string builder
-                        builder.Append(valueJKey);
+                        builder.Append(encoding == null ? valueJKey : EscapePercentSigns(valueJKey));
 
                         // Remember to increment i, as we have now treated one more KeyValuePair
                         i++;
                     }
                     else if (jKey.Equals(key + "*" + continuationCount + "*"))
                     {
-                        // We will not get into this part if the first part was not encoded
-                        // Therefore the encoding will only be used if and only if the
-                        // first part was encoded, in which case we have remembered the encoding used
-
-                        // Sometimes an email creator says that a string was encoded, but it really
-                        // `was not. This is to catch that problem.
-                        if (encoding != null)
-                            // This value part of the continuation is encoded
-                            // the encoding is not given in the current value,
-                            // but was given in the first continuation, which we remembered for use here
-                            valueJKey = DecodeSingleValue(valueJKey, encoding);
+                        // This value part of the continuation is encoded
                         builder.Append(valueJKey);
 
                         // Remember to increment i, as we have now treated one more KeyValuePair
@@ -246,7 +235,9 @@ internal static class Rfc2231Decoder
                 }
 
                 // Add the key and the full value as a pair
-                value = builder.ToString();
+                // Sometimes an email creator says that a string was encoded, but it really
+                // was not. In that case there is no encoding and nothing to decode.
+                value = encoding == null ? builder.ToString() : DecodeSingleValue(builder.ToString(), encoding);
                 resultPairs.Add(new KeyValuePair<string, string>(key, value));
             }
             else if (key.EndsWith("*", StringComparison.OrdinalIgnoreCase))
@@ -259,7 +250,9 @@ internal static class Rfc2231Decoder
                 key = key.Replace("*", "");
 
                 // Decode the value
-                value = DecodeSingleValue(value, out _);
+                value = SplitEncoding(value, out var encoding);
+                if (encoding != null)
+                    value = DecodeSingleValue(value, encoding);
 
                 // Now input the new value with the new key
                 resultPairs.Add(new KeyValuePair<string, string>(key, value));
@@ -277,48 +270,57 @@ internal static class Rfc2231Decoder
     }
     #endregion
 
-    #region DecodeSingleValue
+    #region SplitEncoding
     /// <summary>
-    ///     This will decode a single value of the form: <c>ISO-8859-1'en-us'%3D%3DIamHere</c><br />
-    ///     Which is basically a <see cref="EncodedWord" /> form just using % instead of =<br />
-    ///     Notice that 'en-us' part is not used for anything.<br />
-    ///     <br />
-    ///     If the single value given is not on the correct form, it will be returned without
-    ///     being decoded and <paramref name="encodingUsed" /> will be set to <see langword="null" />.
+    ///     Splits a value of the form <c>ISO-8859-1'en-us'%3D%3DIamHere</c> in the encoding and the
+    ///     value that still has to be decoded<br />
+    ///     Notice that 'en-us' part is not used for anything.
     /// </summary>
-    /// <param name="encodingUsed">
-    ///     The encoding used to decode with - it is given back for later use.<br />
-    ///     <see langword="null" /> if input was not in the correct form.
+    /// <param name="value">The value to split</param>
+    /// <param name="encoding">
+    ///     The encoding to decode the value with or
+    ///     <see langword="null" /> if <paramref name="value" /> was not in the correct form.
     /// </param>
-    /// <param name="toDecode">The value to decode</param>
     /// <returns>
-    ///     The decoded value that corresponds to <paramref name="toDecode" /> or if
-    ///     <paramref name="toDecode" /> is not on the correct form, it will be non-decoded.
+    ///     The part of <paramref name="value" /> after the encoding and the language or if
+    ///     <paramref name="value" /> is not on the correct form, <paramref name="value" /> itself.
     /// </returns>
-    /// <exception cref="ArgumentNullException">If <paramref name="toDecode" /> is <see langword="null" /></exception>
-    private static string DecodeSingleValue(string toDecode, out string encodingUsed)
+    private static string SplitEncoding(string value, out string encoding)
     {
-        if (toDecode == null)
-            throw new ArgumentNullException(nameof(toDecode));
+        var first = value.IndexOf('\'');
 
         // Check if input has a part describing the encoding
-        if (toDecode.IndexOf('\'') == -1)
+        if (first == -1)
         {
             // The input was not encoded (at least not valid) and it is returned as is
-            encodingUsed = null;
-            return toDecode;
+            encoding = null;
+            return value;
         }
 
-        encodingUsed = toDecode.Substring(0, toDecode.IndexOf('\''));
-        toDecode = toDecode.Substring(toDecode.LastIndexOf('\'') + 1);
-        return DecodeSingleValue(toDecode, encodingUsed);
+        encoding = value.Substring(0, first);
+
+        // Only the first two quotes are separators, the value itself can also contain them
+        var second = value.IndexOf('\'', first + 1);
+        return value.Substring((second == -1 ? first : second) + 1);
+    }
+    #endregion
+
+    #region EscapePercentSigns
+    /// <summary>
+    ///     Escapes the percent signs in a part that is not encoded, so that it stays the same
+    ///     when it is decoded together with the encoded parts
+    /// </summary>
+    /// <param name="value">The part that is not encoded</param>
+    /// <returns>The escaped part</returns>
+    private static string EscapePercentSigns(string value)
+    {
+        return value.Replace("%", "%25");
     }
     #endregion
 
     #region DecodeSingleValue
     /// <summary>
     ///     This will decode a single value of the form: %3D%3DIamHere
-    ///     Which is basically a <see cref="EncodedWord" /> form just using % instead of =
     /// </summary>
     /// <param name="valueToDecode">The value to decode</param>
     /// <param name="encoding">The encoding used to decode with</param>
@@ -333,11 +335,35 @@ internal static class Rfc2231Decoder
         if (encoding == null)
             throw new ArgumentNullException(nameof(encoding));
 
-        // The encoding used is the same as QuotedPrintable, we only
-        // need to change % to =
-        // And otherwise make it look like the correct EncodedWord encoding
-        valueToDecode = "=?" + encoding + "?Q?" + valueToDecode.Replace("%", "=") + "?=";
-        return EncodedWord.Decode(valueToDecode);
+        var charsetEncoding = EncodingFinder.FindEncoding(encoding);
+        var result = new StringBuilder();
+        var bytes = new List<byte>(valueToDecode.Length);
+
+        for (var i = 0; i < valueToDecode.Length; i++)
+        {
+            var currentChar = valueToDecode[i];
+
+            if (currentChar == '%' && i + 2 < valueToDecode.Length &&
+                Uri.IsHexDigit(valueToDecode[i + 1]) && Uri.IsHexDigit(valueToDecode[i + 2]))
+            {
+                bytes.Add(Convert.ToByte(valueToDecode.Substring(i + 1, 2), 16));
+                i += 2;
+            }
+            else if (currentChar < 0x80)
+            {
+                bytes.Add((byte)currentChar);
+            }
+            else
+            {
+                // Not allowed here, but the character is already decoded so keep it as it is
+                result.Append(charsetEncoding.GetString(bytes.ToArray()));
+                result.Append(currentChar);
+                bytes.Clear();
+            }
+        }
+
+        result.Append(charsetEncoding.GetString(bytes.ToArray()));
+        return result.ToString();
     }
     #endregion
 }
