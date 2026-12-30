@@ -89,6 +89,13 @@ internal static class QuotedPrintable
             var currentChar = toDecode[i];
             if (currentChar == '=')
             {
+                // A soft line break in a message that uses LF line endings. A CRLF pair is handled below
+                if (i + 1 < toDecode.Length && toDecode[i + 1] == '\n')
+                {
+                    i++;
+                    continue;
+                }
+
                 // Check that there is at least two characters behind the equal sign
                 if (toDecode.Length - i < 3)
                 {
@@ -159,10 +166,10 @@ internal static class QuotedPrintable
         if (input == null)
             throw new ArgumentNullException(nameof(input));
 
-        // First we remove any \r or \n which is not part of a \r\n pair
-        input = RemoveCarriageReturnAndNewLineIfNotInPair(input);
+        // First we remove any \r which is not part of a \r\n pair
+        input = RemoveCarriageReturnIfNotInPair(input);
 
-        // Here only legal \r\n is left over
+        // Here only \r\n and \n are left over, both are line endings
         // We now simply keep them, and the \t which is also allowed
         // \x0A = \n
         // \x0D = \r
@@ -171,14 +178,15 @@ internal static class QuotedPrintable
     }
     #endregion
 
-    #region RemoveCarriageReturnAndNewLineIfNotInPair
+    #region RemoveCarriageReturnIfNotInPair
     /// <summary>
-    ///     This method will remove any \r and \n which is not paired as \r\n
+    ///     This method will remove any \r which is not paired as \r\n.<br />
+    ///     A \n without a \r is kept, because it is the line ending of messages that are saved with LF line endings.
     /// </summary>
-    /// <param name="input">String to remove lonely \r and \n's from</param>
-    /// <returns>A string without lonely \r and \n's</returns>
+    /// <param name="input">String to remove lonely \r's from</param>
+    /// <returns>A string without lonely \r's</returns>
     /// <exception cref="ArgumentNullException">If <paramref name="input" /> is <see langword="null" /></exception>
-    private static string RemoveCarriageReturnAndNewLineIfNotInPair(string input)
+    private static string RemoveCarriageReturnIfNotInPair(string input)
     {
         if (input == null)
             throw new ArgumentNullException(nameof(input));
@@ -188,20 +196,12 @@ internal static class QuotedPrintable
         var newString = new StringBuilder(input.Length);
 
         for (var i = 0; i < input.Length; i++)
-            // There is a character after it
             // Check for lonely \r
             // There is a lonely \r if it is the last character in the input or if there
             // is no \n following it
             if (input[i] == '\r' && (i + 1 >= input.Length || input[i + 1] != '\n'))
             {
                 // Illegal token \r found. Do not add it to the new string
-                // Check for lonely \n
-                // There is a lonely \n if \n is the first character or if there
-                // is no \r in front of it
-            }
-            else if (input[i] == '\n' && (i - 1 < 0 || input[i - 1] != '\r'))
-            {
-                // Illegal token \n found. Do not add it to the new string
             }
             else
             {
