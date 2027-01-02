@@ -171,16 +171,7 @@ public static class HeaderExtractor
             {
                 // This is a new header. First save the previous one if it exists
                 if (currentHeaderName != null && currentHeaderValue != null)
-                {
-                    if (headers.AllKeys.Contains(currentHeaderName))
-                    {
-                        var value = headers[currentHeaderName];
-                        value += "," + currentHeaderValue;
-                        headers[currentHeaderName] = value;
-                    }
-                    else
-                        headers.Add(currentHeaderName, currentHeaderValue.ToString());
-                }
+                    AddHeader(headers, currentHeaderName, currentHeaderValue.ToString());
 
                 // Now parse the new header
                 var header = SeparateHeaderNameAndValue(line);
@@ -191,18 +182,26 @@ public static class HeaderExtractor
 
         // Don't forget to add the last header
         if (currentHeaderName != null && currentHeaderValue != null)
-        {
-            if (headers.AllKeys.Contains(currentHeaderName))
-            {
-                var value = headers[currentHeaderName];
-                value += "," + currentHeaderValue;
-                headers[currentHeaderName] = value;
-            }
-            else
-                headers.Add(currentHeaderName, currentHeaderValue.ToString());
-        }
+            AddHeader(headers, currentHeaderName, currentHeaderValue.ToString());
 
         return headers;
+    }
+    #endregion
+
+    #region AddHeader
+    /// <summary>
+    ///     Adds a header to the collection. The values of a header that occurs more than once are joined with a comma,
+    ///     except for Received headers, because each of those describes one server that the message went through
+    /// </summary>
+    /// <param name="headers">The collection to add the header to</param>
+    /// <param name="name">The name of the header</param>
+    /// <param name="value">The value of the header</param>
+    private static void AddHeader(NameValueCollection headers, string name, string value)
+    {
+        if (headers.AllKeys.Contains(name) && !name.Equals("Received", StringComparison.OrdinalIgnoreCase))
+            headers[name] += "," + value;
+        else
+            headers.Add(name, value);
     }
     #endregion
 
